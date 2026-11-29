@@ -70,7 +70,14 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
                 return;
             }
 
-            var pokemon = FindSwitchedInPokemon(context, nickname, details.Split(',')[0]);
+            var species = details.Split(',')[0];
+            if (species.Length == 0)
+            {
+                // Old Gen 1 replays show only the level ("|switch|p1a: Zapdos|, L68|100/100"),
+                // the nickname is all there is
+                species = nickname;
+            }
+            var pokemon = FindSwitchedInPokemon(context, nickname, species);
             _nicknameOwners.TryAdd(pokemon, nickname);
             if (
                 line.Command == "replace"
@@ -92,6 +99,14 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
         {
             var team = context.Team;
             var nicknames = context.Nicknames;
+            // Pokemon already identified by another nickname are a different Pokemon,
+            // this keeps e.g. two Heracross in the same team apart
+            var unclaimed = team
+                .Pokemon.Where(
+                    (pokemon) =>
+                        !_nicknameOwners.TryGetValue(pokemon, out var owner) || owner == nickname
+                )
+                .ToList();
             // Old replays allowed the same nickname for several Pokemon, so the nickname
             // only identifies the Pokemon if the species matches
             if (
@@ -101,19 +116,22 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
             {
                 if (pokemon.Name != species && pokemon.FormName != species)
                 {
+                    // Without Species Clause, "Arceus" and "Arceus-Fairy" can share the nickname
+                    // "Arceus": another Pokemon of exactly this form is the one switching in
+                    var sameForm = unclaimed.FirstOrDefault(
+                        (other) =>
+                            other != pokemon
+                            && (other.Name == species || other.FormName == species)
+                    );
+                    if (sameForm is not null)
+                    {
+                        return Identify(nicknames, nickname, sameForm);
+                    }
                     pokemon.FormName = species;
                 }
                 return pokemon;
             }
 
-            // Pokemon already identified by another nickname are a different Pokemon,
-            // this keeps e.g. two Heracross in the same team apart
-            var unclaimed = team
-                .Pokemon.Where(
-                    (pokemon) =>
-                        !_nicknameOwners.TryGetValue(pokemon, out var owner) || owner == nickname
-                )
-                .ToList();
             pokemon = unclaimed.FirstOrDefault(
                 (pokemon) => pokemon.Name == species || pokemon.FormName == species
             );
@@ -143,6 +161,18 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
                 }
             }
 
+            return Identify(nicknames, nickname, pokemon);
+        }
+
+        /// <summary>
+        /// Lets the nickname stand for the Pokemon that switched in, for the lines that follow.
+        /// </summary>
+        private static Pokemon Identify(
+            Dictionary<string, Pokemon> nicknames,
+            string nickname,
+            Pokemon pokemon
+        )
+        {
             nicknames[nickname] = pokemon;
             if (!pokemon.AltNames.Any((altName) => altName == nickname))
             {
