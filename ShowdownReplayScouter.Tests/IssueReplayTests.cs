@@ -21,7 +21,8 @@ using ShowdownReplayScouter.Core.Util;
 namespace ShowdownReplayScouter.Tests
 {
     /// <summary>
-    /// Regression tests for the GitHub issues, based on the replays linked in them.
+    /// Regression tests for the GitHub issues, based on the replays linked in them, and for replays
+    /// whose teams came out wrong in TournamentTeamCollector's runs.
     /// </summary>
     [TestFixture]
     [NonParallelizable]
@@ -480,6 +481,134 @@ namespace ShowdownReplayScouter.Tests
             Assert.That(glastrier.TeraType, Is.EqualTo("Flying | Water"));
             Assert.That(glastrier.Item, Is.EqualTo("Leftovers"));
             Assert.That(glastrier.Ability, Is.EqualTo("Chilling Neigh"));
+        }
+
+        [Test]
+        public async Task Gen1SwitchesWithoutSpeciesAreNamedByTheirNickname()
+        {
+            // Old Gen 1 replays show only the level: "|switch|p1a: Zapdos|, L68|100/100"
+            var (playerOne, playerTwo) = await AnalyzeAsync("gen1randombattle-638045391")
+                .ConfigureAwait(false);
+
+            Assert.That(
+                playerOne.Pokemon.Select((pokemon) => pokemon.ToString()),
+                Is.EqualTo(new[] { "(Lead) Zapdos", "Meowth", "Magneton" })
+            );
+            Assert.That(
+                playerTwo.Pokemon.Select((pokemon) => pokemon.ToString()),
+                Is.EqualTo(
+                    new[]
+                    {
+                        "(Lead) Hitmonchan",
+                        "Snorlax",
+                        "Mr. Mime",
+                        "Beedrill",
+                        "Articuno",
+                        "Pidgey",
+                    }
+                )
+            );
+        }
+
+        [Test]
+        public async Task TwoArceusWithTheSameNicknameKeepTheirOwnForms()
+        {
+            // Anything Goes has no Species Clause: "Arceus" and "Arceus-Fairy",
+            // both nicknamed "Arceus"
+            var (playerOne, _) = await AnalyzeAsync("smogtours-gen9anythinggoes-914802")
+                .ConfigureAwait(false);
+
+            Assert.That(
+                playerOne.Pokemon.Select((pokemon) => pokemon.ToString()),
+                Is.EquivalentTo(
+                    new[]
+                    {
+                        "Arceus-Fairy",
+                        "Calyrex-Shadow",
+                        "Koraidon",
+                        "Ho-Oh",
+                        "Arceus",
+                        "Ting-Lu",
+                    }
+                )
+            );
+            Assert.That(
+                PokemonByName(playerOne, "Arceus").Moves,
+                Is.EquivalentTo(new[] { "Swords Dance", "Extreme Speed", "Shadow Claw", "Recover" })
+            );
+            Assert.That(
+                PokemonByName(playerOne, "Arceus-Fairy").Moves,
+                Is.EquivalentTo(new[] { "Recover", "Judgment" })
+            );
+        }
+
+        [Test]
+        public async Task ASetPostedTwiceIsStillOnePokemon()
+        {
+            // The set of the lead on its own, then "!showteam" with the whole team
+            var (playerOne, _) = await AnalyzeAsync("smogtours-gen9challengecup1v1-887574")
+                .ConfigureAwait(false);
+
+            Assert.That(playerOne.Pokemon, Has.Count.EqualTo(6));
+            var turtwig = PokemonByName(playerOne, "Turtwig");
+            Assert.That(turtwig.Item, Is.EqualTo("Bottle Cap"));
+            Assert.That(turtwig.Ability, Is.EqualTo("Shell Armor"));
+            Assert.That(
+                turtwig.Moves,
+                Is.EqualTo(new[] { "Stealth Rock", "Bullet Seed", "Synthesis", "Crunch" })
+            );
+        }
+
+        [Test]
+        public void TheMergerMatchesAPokemonByTheFormItIsGroupedBy()
+        {
+            // Both teams are grouped as "Arceus-Ground": once identified in battle,
+            // once known only by that name
+            var teams = new[]
+            {
+                TeamOf(
+                    1,
+                    new Pokemon
+                    {
+                        Name = "Arceus",
+                        FormName = "Arceus-Ground",
+                        Moves = ["Recover"],
+                    }
+                ),
+                TeamOf(2, new Pokemon { Name = "Arceus-Ground", Moves = ["Judgment"] }),
+            };
+
+            var merged = new ShowdownTeamMerger().MergeTeams(teams).Single();
+
+            Assert.That(
+                merged.Pokemon.Select((pokemon) => pokemon.ToString()),
+                Is.EqualTo(new[] { "Arceus-Ground", "Koraidon" })
+            );
+            Assert.That(
+                merged.Pokemon.First().Moves,
+                Is.EquivalentTo(new[] { "Recover", "Judgment" })
+            );
+            Assert.That(merged.Replays, Has.Count.EqualTo(2));
+
+            static Team TeamOf(int index, Pokemon arceus) =>
+                new()
+                {
+                    Format = "gen9anythinggoes",
+                    Pokemon = [arceus, new Pokemon { Name = "Koraidon" }],
+                    Replays =
+                    [
+                        new Replay
+                        {
+                            Id = $"gen9anythinggoes-{index}",
+                            Format = "gen9anythinggoes",
+                            FormatId = "gen9anythinggoes",
+                            Link = new Uri(
+                                $"https://replay.pokemonshowdown.com/gen9anythinggoes-{index}"
+                            ),
+                            Players = ["player-one", "player-two"],
+                        },
+                    ],
+                };
         }
 
         private static async Task<(Team PlayerOne, Team PlayerTwo)> AnalyzeAsync(string replayId)

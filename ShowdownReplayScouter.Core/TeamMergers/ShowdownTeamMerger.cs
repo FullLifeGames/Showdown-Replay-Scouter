@@ -108,8 +108,9 @@ namespace ShowdownReplayScouter.Core.TeamMergers
         }
 
         /// <summary>
-        /// Finds the Pokemon of the same species that has not been merged yet,
-        /// preferring one with a shared nickname, so the same species twice stays two Pokemon.
+        /// Finds the Pokemon that has not been merged yet, by the form the teams are grouped by
+        /// (<see cref="Pokemon.ToString"/>), else by its species, preferring one with a shared
+        /// nickname, so the same species twice stays two Pokemon.
         /// </summary>
         private static Pokemon? FindMatchingPokemon(
             IEnumerable<Pokemon> pokemonList,
@@ -117,15 +118,24 @@ namespace ShowdownReplayScouter.Core.TeamMergers
             ISet<Pokemon> matchedPokemon
         )
         {
-            var candidates = pokemonList
-                .Where(
-                    (pokemonEntry) =>
-                        pokemonEntry.Name == pokemon.Name && !matchedPokemon.Contains(pokemonEntry)
-                )
-                .ToList();
-            return candidates.FirstOrDefault(
-                    (pokemonEntry) => pokemonEntry.AltNames.Intersect(pokemon.AltNames).Any()
-                ) ?? candidates.FirstOrDefault();
+            var unmatched = pokemonList.Where(
+                (pokemonEntry) => !matchedPokemon.Contains(pokemonEntry)
+            );
+            return FindAmong(unmatched.Where((pokemonEntry) => Form(pokemonEntry) == Form(pokemon)))
+                ?? FindAmong(unmatched.Where((pokemonEntry) => pokemonEntry.Name == pokemon.Name));
+
+            Pokemon? FindAmong(IEnumerable<Pokemon> candidates)
+            {
+                var candidateList = candidates.ToList();
+                return candidateList.FirstOrDefault(
+                        (pokemonEntry) => pokemonEntry.AltNames.Intersect(pokemon.AltNames).Any()
+                    ) ?? candidateList.FirstOrDefault();
+            }
+        }
+
+        private static string? Form(Pokemon pokemon)
+        {
+            return pokemon.FormName ?? pokemon.Name;
         }
     }
 }
