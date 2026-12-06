@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using ShowdownReplayScouter.Core.Data;
 
 namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
 {
@@ -23,33 +22,12 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
             "Snatch",
         ];
 
-        /// <summary>
-        /// Pokemon transformed into another Pokemon (Transform / Imposter), their moves are copied.
-        /// </summary>
-        private readonly HashSet<Pokemon> _transformed = [];
-
         public void Handle(ProtocolLine line, AnalysisContext context)
         {
             switch (line.Command)
             {
                 case "move":
                     HandleMove(line, context);
-                    break;
-                case "switch":
-                case "drag":
-                case "replace":
-                    var switchedIn = context.Find(line.Arg(2));
-                    if (switchedIn is not null)
-                    {
-                        _transformed.Remove(switchedIn);
-                    }
-                    break;
-                case "-transform":
-                    var transformed = context.Resolve(line.Main);
-                    if (transformed is not null)
-                    {
-                        _transformed.Add(transformed);
-                    }
                     break;
                 case "cant":
                     // "|cant|p1a: Nick|move: Taunt|Calm Mind", with Dazzling / Queenly Majesty
@@ -70,15 +48,11 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
             }
         }
 
-        private void HandleMove(ProtocolLine line, AnalysisContext context)
+        private static void HandleMove(ProtocolLine line, AnalysisContext context)
         {
             var move = line.Arg(3);
-            if (move is null)
-            {
-                return;
-            }
-            var pokemon = context.Resolve(line.Arg(2));
-            if (pokemon is null)
+            var ident = line.Arg(2);
+            if (move is null || context.OwnerOf(ident) is null && context.Resolve(ident) is null)
             {
                 return;
             }
@@ -89,12 +63,12 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
                 if (from.StartsWith("ability:"))
                 {
                     // Moves used by an ability (e.g. Magic Bounce, Dancer) are not part of the set
-                    pokemon.RevealAbility(from["ability:".Length..].Trim());
+                    context.RevealAbility(ident, from["ability:".Length..]);
                     return;
                 }
                 if (from.Contains("Magic Bounce"))
                 {
-                    pokemon.RevealAbility("Magic Bounce");
+                    context.RevealAbility(ident, "Magic Bounce");
                     return;
                 }
                 var source = from.StartsWith("move:") ? from["move:".Length..].Trim() : from;
@@ -104,33 +78,27 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
                     return;
                 }
             }
+
             if (move.StartsWith("Max ") || move.StartsWith("G-Max "))
             {
                 // Max Moves do not reveal the move they are based on
                 return;
             }
 
-            RevealMove(context, pokemon, move);
+            RevealMove(context, ident, move);
         }
 
-        private void RevealMove(AnalysisContext context, string? ident, string? move)
+        /// <summary>
+        /// A transformed Pokemon uses the moves of the Pokemon it copied, so they belong to that one's set;
+        /// the Z-Crystal of a Z-Move stays with the user.
+        /// </summary>
+        private static void RevealMove(AnalysisContext context, string? ident, string? move)
         {
             move = move?.Trim();
-            var pokemon = context.Resolve(ident);
-            if (pokemon is not null && !string.IsNullOrEmpty(move))
+            if (!string.IsNullOrEmpty(move))
             {
-                RevealMove(context, pokemon, move);
+                context.MoveRules.Apply(context.Resolve(ident), context.OwnerOf(ident), move);
             }
-        }
-
-        private void RevealMove(AnalysisContext context, Pokemon pokemon, string move)
-        {
-            if (_transformed.Contains(pokemon))
-            {
-                // Transformed Pokemon use the moves of the Pokemon they transformed into
-                return;
-            }
-            context.MoveRules.Apply(pokemon, move);
         }
     }
 }

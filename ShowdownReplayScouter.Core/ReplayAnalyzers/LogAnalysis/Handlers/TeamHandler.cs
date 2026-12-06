@@ -11,10 +11,10 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
     internal sealed class TeamHandler : ILogLineHandler
     {
         /// <summary>
-        /// The active Pokemon per position and its state when it switched in,
-        /// used to move what a disguised Zoroark revealed to the Zoroark.
+        /// The active Pokemon per position and its state when it switched in: whether that made it the lead
+        /// and whether it held an item it did not bring, used to give what a disguised Zoroark revealed to the Zoroark.
         /// </summary>
-        private readonly Dictionary<string, (Pokemon Pokemon, Pokemon SwitchInState)> _active = [];
+        private readonly Dictionary<string, Entry> _active = [];
 
         /// <summary>
         /// The nickname a Pokemon was first identified by.
@@ -59,6 +59,13 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
 
         private void HandleSwitch(ProtocolLine line, AnalysisContext context)
         {
+            if (PokemonIdent.Key(line.Arg(2)) is string key)
+            {
+                // Transform and a borrowed ability last until the Pokemon leaves the field
+                context.Transformed.Remove(key);
+                context.Borrowing.Remove(key);
+            }
+
             var details = line.Arg(3);
             if (details is null)
             {
@@ -86,9 +93,21 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
             )
             {
                 // Illusion ended, everything revealed while disguised belongs to the Zoroark
-                TransferRevealedInformation(disguise.Pokemon, disguise.SwitchInState, pokemon);
+                EndIllusion(context, disguise, pokemon);
             }
-            _active[position] = (pokemon, pokemon.Clone());
+
+            // Without team preview the lead was part of the team
+            var madeLead = context.Turn == 0 && !context.TeamPreview && !pokemon.Lead;
+            if (madeLead)
+            {
+                pokemon.Lead = true;
+            }
+            _active[position] = new Entry(
+                pokemon,
+                pokemon.Clone(),
+                madeLead,
+                context.ForeignItemHolders.Contains(pokemon)
+            );
         }
 
         private Pokemon FindSwitchedInPokemon(
@@ -153,10 +172,6 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
                 else
                 {
                     pokemon = new Pokemon() { Name = species };
-                    if (team.Pokemon.Count == 0)
-                    {
-                        pokemon.Lead = true;
-                    }
                     team.Pokemon.Add(pokemon);
                 }
             }
@@ -181,12 +196,21 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
             return pokemon;
         }
 
-        private static void TransferRevealedInformation(
-            Pokemon disguise,
-            Pokemon disguiseBefore,
-            Pokemon actual
-        )
+        private static void EndIllusion(AnalysisContext context, Entry disguiseEntry, Pokemon actual)
         {
+            var (disguise, disguiseBefore, madeLead, wasForeign) = disguiseEntry;
+            if (context.ForeignItemHolders.Contains(disguise) && !wasForeign)
+            {
+                // The item received while disguised went to the Zoroark
+                context.ForeignItemHolders.Remove(disguise);
+                context.ForeignItemHolders.Add(actual);
+            }
+            if (madeLead)
+            {
+                disguise.Lead = false;
+                actual.Lead = true;
+            }
+
             foreach (var move in disguise.Moves.Except(disguiseBefore.Moves).ToList())
             {
                 disguise.Moves.Remove(move);
@@ -216,12 +240,26 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
             {
                 pokemon.FormName = species;
             }
+            if (AbilityRules.AbilityChangingFormes.Contains(species))
+            {
+                context.Reformed.Add(pokemon);
+            }
             // Old replays show a Mega Evolution only as details change, without "|-mega|"
             if (MegaStones.Items.TryGetValue(species, out var megaStone))
             {
                 pokemon.RevealItem(megaStone);
             }
         }
+
+        /// <summary>
+        /// A Pokemon on a position, as it was when it switched in.
+        /// </summary>
+        private sealed record Entry(
+            Pokemon Pokemon,
+            Pokemon SwitchInState,
+            bool MadeLead,
+            bool HeldForeignItem
+        );
 
         private static void HandleTerastallize(ProtocolLine line, AnalysisContext context)
         {

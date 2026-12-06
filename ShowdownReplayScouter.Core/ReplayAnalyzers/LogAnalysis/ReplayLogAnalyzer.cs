@@ -26,6 +26,7 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
                 new ItemHandler(),
                 new AbilityHandler(),
                 new PostedSetHandler(),
+                new ShowteamHandler(),
                 new WinHandler(),
             ];
 
@@ -46,10 +47,27 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
                     continue;
                 }
 
+                Track(line, context);
                 foreach (var handler in handlers)
                 {
                     handler.Handle(line, context);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Keeps the turn and whether the Game has a team preview up to date, before the handlers read the line.
+        /// </summary>
+        public static void Track(ProtocolLine line, AnalysisContext context)
+        {
+            switch (line.Command)
+            {
+                case "turn":
+                    context.Turn = int.TryParse(line.Arg(2), out var turn) ? turn : context.Turn;
+                    break;
+                case "teampreview":
+                    context.TeamPreview = true;
+                    break;
             }
         }
     }

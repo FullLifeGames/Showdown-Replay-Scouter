@@ -196,14 +196,56 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers
             DownloadedReplay sourceReplayObject
         )
         {
+            var team = TeamFromLog(link, user, playerValue, sourceReplayObject, sourceReplayObject.Log);
+            if (team.Pokemon.Count > 0)
+            {
+                await SetCache(team.Replays.First().PlayerInfo!, jsonLink, team)
+                    .ConfigureAwait(false);
+            }
+
+            return team;
+        }
+
+        /// <summary>
+        /// Reads the teams of both players from a replay log the caller already has, e.g. one stored earlier.
+        /// <paramref name="replay"/> gives the data of the replay (id, link, format, players); each team gets a clone
+        /// of it, and it gets the <see cref="Replay.Details"/> of the log.
+        /// </summary>
+        public IReadOnlyList<Team> AnalyzeLog(Replay replay, string replayLog)
+        {
+            return
+            [
+                TeamFromLog(replay.Link, null, "p1", replay, replayLog),
+                TeamFromLog(replay.Link, null, "p2", replay, replayLog),
+            ];
+        }
+
+        private Team TeamFromLog(
+            Uri link,
+            string? user,
+            string playerValue,
+            Replay sourceReplayObject,
+            string replayLog
+        )
+        {
             var playerInfo = new PlayerInfo { PlayerName = "", PlayerValue = playerValue };
+            var moveRules = new MoveRules(IllegalMoves, ItemTransformingMoves, ZStatusMoveItems);
 
             var team = new Team();
+            try
+            {
+                // Read once per log: the teams of both players share them
+                sourceReplayObject.Details ??= GameReader.ReadDetails(replayLog, moveRules);
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"Error reading the details of replay {link}:");
+                Console.Error.WriteLine(e);
+            }
             // The clone is a plain Replay without the log, so the team does not keep the log alive
             var replayObject = sourceReplayObject.Clone();
             team.Replays.Add(replayObject);
             replayObject.Link = link;
-            var replayLog = sourceReplayObject.Log;
             team.Format = replayObject.Format;
             if (playerValue == "p1")
             {
@@ -233,27 +275,13 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers
 
             try
             {
-                ReplayLogAnalyzer.Analyze(
-                    user,
-                    playerInfo,
-                    team,
-                    replayLog,
-                    replayObject,
-                    new MoveRules(IllegalMoves, ItemTransformingMoves, ZStatusMoveItems)
-                );
+                ReplayLogAnalyzer.Analyze(user, playerInfo, team, replayLog, replayObject, moveRules);
             }
             catch (Exception e)
             {
-                Console.Error.WriteLine(
-                    $"Error on replay {jsonLink}, canceling analyzing after exception:"
-                );
+                Console.Error.WriteLine($"Error on replay {link}, canceling analyzing after exception:");
                 Console.Error.WriteLine(e);
                 Console.Error.WriteLine(e.StackTrace);
-            }
-
-            if (team.Pokemon.Count > 0)
-            {
-                await SetCache(playerInfo, jsonLink, team).ConfigureAwait(false);
             }
 
             return team;
@@ -262,7 +290,7 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers
         /// <summary>
         /// Increase whenever the analysis changes, so teams analyzed by an older version are not reused.
         /// </summary>
-        public const int AnalysisVersion = 2;
+        public const int AnalysisVersion = 3;
 
         private static string TeamCacheKey(string logLink, string? player)
         {

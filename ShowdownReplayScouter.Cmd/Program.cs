@@ -10,6 +10,7 @@ namespace ShowdownReplayScouter.Cmd
 {
     public static class Program
     {
+        [Verb("scout", isDefault: true, HelpText = "Scouts the replays of users or links.")]
         public class Options
         {
             [Option(
@@ -52,11 +53,25 @@ namespace ShowdownReplayScouter.Cmd
             public string File { get; set; }
         }
 
+        [Verb(
+            "reference",
+            HelpText = "Writes the teams and details read from replay logs, for other readers to compare with."
+        )]
+        public class ReferenceOptions
+        {
+            [Value(0, Required = true, MetaName = "logs", HelpText = "The folder of replay logs.")]
+            public string Logs { get; set; }
+
+            [Value(1, Required = true, MetaName = "output", HelpText = "The folder to write to.")]
+            public string Output { get; set; }
+        }
+
         public static void Main(string[] args)
         {
             Parser
-                .Default.ParseArguments<Options>(args)
-                .WithParsed(o =>
+                .Default.ParseArguments<Options, ReferenceOptions>(args)
+                .WithParsed<ReferenceOptions>(o => ReferenceFiles.Write(o.Logs, o.Output))
+                .WithParsed<Options>(o =>
                 {
                     if (o.Links?.Any() == false && o.Users?.Any() == false)
                     {

@@ -29,6 +29,11 @@ namespace ShowdownReplayScouter.Core.Data
         public IEnumerable<string> Players { get; set; } = null!;
         public Uri Link { get; set; } = null!;
 
+        /// <summary>
+        /// How the game went for both players, read from the log; shared by the clones of both teams.
+        /// </summary>
+        public GameDetails? Details { get; set; }
+
         public Replay Clone()
         {
             return new Replay
@@ -48,8 +53,9 @@ namespace ShowdownReplayScouter.Core.Data
                 Winner = Winner,
                 WinForTeam = WinForTeam,
                 PlayerInfo = PlayerInfo,
-                Players = Players.ToList(),
+                Players = Players?.ToList() ?? [],
                 Link = Link,
+                Details = Details,
             };
         }
     }

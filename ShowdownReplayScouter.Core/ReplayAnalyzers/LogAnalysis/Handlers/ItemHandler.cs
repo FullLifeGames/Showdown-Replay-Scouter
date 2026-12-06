@@ -1,5 +1,7 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using ShowdownReplayScouter.Core.Data;
+using ShowdownReplayScouter.Core.Util;
 
 namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
 {
@@ -32,9 +34,25 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
         ];
 
         /// <summary>
-        /// Pokemon currently holding an item they did not bring (e.g. after Trick).
+        /// Items that move to an attacker making contact without writing a line.
         /// </summary>
-        private readonly HashSet<Pokemon> _foreignItemHolders = [];
+        private static readonly HashSet<string> PassedOnItems = ["Sticky Barb"];
+
+        /// <summary>
+        /// Moves that throw the user's item at the target.
+        /// </summary>
+        private static readonly HashSet<string> ThrowingMoves = ["Fling"];
+
+        /// <summary>
+        /// A berry a Pokemon of the scouted player ate or was hit with that was not its own
+        /// (Bug Bite, Fling), until the turn ends.
+        /// </summary>
+        private (Pokemon Pokemon, string Item)? _eaten;
+
+        /// <summary>
+        /// The Fling of the current move: the item it throws belongs to the user, its effect shows on the target.
+        /// </summary>
+        private (string? User, string? Target)? _thrown;
 
         private string? _swapUser;
         private string? _swapTarget;
@@ -47,13 +65,21 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
                 case "move":
                     if (line.Arg(3) is "Trick" or "Switcheroo")
                     {
-                        StartItemSwap(line.Arg(2), line.Arg(4));
+                        StartItemSwap(context, line.Arg(2), line.Arg(4));
                     }
+                    _thrown = ThrowingMoves.Contains(line.Arg(3) ?? "")
+                        ? (line.Arg(2), line.Arg(4))
+                        : null;
+                    break;
+                case "turn":
+                    _eaten = null;
+                    _thrown = null;
                     break;
                 case "-item":
                     HandleItemGain(line, context);
                     break;
                 case "-enditem":
+                    HandleEaten(line, context);
                     RevealItem(context, line.Main, line.Arg(3));
                     break;
                 case "-mega":
@@ -78,7 +104,7 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
             var effect = line.Arg(3)?.Trim();
             if (effect is "move: Trick" or "move: Switcheroo")
             {
-                StartItemSwap(line.Main, line.Of);
+                StartItemSwap(context, line.Main, line.Of);
             }
             else if (effect == "move: Poltergeist")
             {
@@ -111,7 +137,58 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
             {
                 holder = null;
             }
+            var holderPokemon = context.Resolve(holder);
+            if (
+                PassedOnItems.Contains(item)
+                && holderPokemon?.Item?.Split(Alternatives.Separator).Any((other) => other != item)
+                    == true
+            )
+            {
+                // Sticky Barb moves to an attacker without an item and writes no line:
+                // a Pokemon that showed another item caught it
+                return;
+            }
+            if (_eaten is var (eater, eatenItem) && eatenItem == item && eater == holderPokemon)
+            {
+                return;
+            }
+            if (
+                _thrown is var (user, target)
+                && PokemonIdent.Key(holder) is string holderKey
+                && holderKey == PokemonIdent.Key(target)
+            )
+            {
+                // A flung berry writes no line of its own: its effect on the target is the first sign of it
+                holder = user;
+                _thrown = null;
+            }
             RevealItem(context, holder, item);
+        }
+
+        /// <summary>
+        /// "|-enditem|p2a: Foe|Sitrus Berry|[from] stealeat|[move] Bug Bite|[of] p1a: Eater", or "[from] move: Fling":
+        /// the eater or the target of Fling shows the effect of the berry next, though the berry was not its own.
+        /// </summary>
+        private void HandleEaten(ProtocolLine line, AnalysisContext context)
+        {
+            var from = line.From;
+            var flung =
+                from?.StartsWith("move:") == true
+                && ThrowingMoves.Contains(from["move:".Length..].Trim());
+            var eater =
+                from == "stealeat" ? line.Of
+                : flung ? _thrown?.Target
+                : null;
+            if (flung)
+            {
+                _thrown = null;
+            }
+            var pokemon = context.Resolve(eater);
+            var item = line.Arg(3)?.Trim();
+            if (pokemon is not null && !string.IsNullOrEmpty(item))
+            {
+                _eaten = (pokemon, item);
+            }
         }
 
         private void HandleItemGain(ProtocolLine line, AnalysisContext context)
@@ -142,19 +219,19 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
             }
         }
 
-        private void StartItemSwap(string? user, string? target)
+        private void StartItemSwap(AnalysisContext context, string? user, string? target)
         {
             _swapUser = user;
             _swapTarget = target;
-            _foreignItemHoldersBeforeSwap = [.. _foreignItemHolders];
+            _foreignItemHoldersBeforeSwap = [.. context.ForeignItemHolders];
         }
 
-        private void MarkForeignItemHolder(AnalysisContext context, string? ident)
+        private static void MarkForeignItemHolder(AnalysisContext context, string? ident)
         {
             var pokemon = context.Resolve(ident);
             if (pokemon is not null)
             {
-                _foreignItemHolders.Add(pokemon);
+                context.ForeignItemHolders.Add(pokemon);
             }
         }
 
@@ -166,7 +243,7 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
                 return;
             }
             var pokemon = context.Resolve(ident);
-            if (pokemon is not null && !_foreignItemHolders.Contains(pokemon))
+            if (pokemon is not null && !context.ForeignItemHolders.Contains(pokemon))
             {
                 pokemon.RevealItem(item);
             }

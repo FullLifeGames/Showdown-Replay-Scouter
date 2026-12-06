@@ -34,6 +34,24 @@ namespace ShowdownReplayScouter.Core.Util
         }
 
         /// <summary>
+        /// The alternatives without the last one, if it is <paramref name="value"/>.
+        /// </summary>
+        public static string? WithoutLast(string? existing, string? value)
+        {
+            if (string.IsNullOrEmpty(existing) || string.IsNullOrEmpty(value))
+            {
+                return existing;
+            }
+            var values = existing.Split(Separator).ToList();
+            if (values[^1] != value)
+            {
+                return existing;
+            }
+            values.RemoveAt(values.Count - 1);
+            return values.Count > 0 ? string.Join(Separator, values) : null;
+        }
+
+        /// <summary>
         /// The alternatives of <paramref name="after"/> that are not part of <paramref name="before"/>.
         /// </summary>
         public static string? Added(string? before, string? after)

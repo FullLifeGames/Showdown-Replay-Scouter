@@ -436,7 +436,8 @@ namespace ShowdownReplayScouter.Tests
 
             var manectric = PokemonByName(playerOne, "Manectric-Mega");
             Assert.That(manectric.Item, Is.EqualTo("Manectite"));
-            Assert.That(manectric.Ability, Is.EqualTo("Intimidate"));
+            // Intimidate is Mega Manectric's ability, Manectric's own never showed
+            Assert.That(manectric.Ability, Is.Null);
             Assert.That(PokemonByName(playerOne, "Slowbro").Item, Is.EqualTo("Rocky Helmet"));
             Assert.That(PokemonByName(playerOne, "Gardevoir").Item, Is.EqualTo("Choice Scarf"));
             Assert.That(PokemonByName(playerOne, "Gardevoir").Ability, Is.EqualTo("Trace"));
