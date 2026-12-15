@@ -18,6 +18,8 @@ PS-Dashboard's [`@fulllifegames/replay-scout`](https://github.com/FullLifeGames/
 dotnet run --project ShowdownReplayScouter.Cmd -- reference <logs> <expected>
 ```
 
+The name tables (formes, Mega stones, Z-Crystals, packed names) are replay-scout's: `ReplayScoutTablesTests` compares them with a copy of its `src/data/dex-tables.json` in `ShowdownReplayScouter.Tests/Fixtures/ReplayScout/`. When replay-scout rebuilds its tables from a newer Dex, copy the file again and add what the test lists.
+
 ## Package
 
 The code can be used as a Nuget package, which can be found [here](https://www.nuget.org/packages/ShowdownReplayScouter.Core/).

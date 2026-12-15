@@ -68,6 +68,7 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
                 "Groudon-Primal",
                 "Gyarados-Mega",
                 "Hawlucha-Mega",
+                "Heatran-Mega",
                 "Heracross-Mega",
                 "Houndoom-Mega",
                 "Kangaskhan-Mega",
@@ -110,6 +111,9 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
                 "Starmie-Mega",
                 "Steelix-Mega",
                 "Swampert-Mega",
+                "Tatsugiri-Curly-Mega",
+                "Tatsugiri-Droopy-Mega",
+                "Tatsugiri-Stretchy-Mega",
                 "Terapagos-Stellar",
                 "Terapagos-Terastal",
                 "Tyranitar-Mega",
@@ -122,7 +126,7 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
         /// <summary>
         /// Abilities the log shows without the part in brackets ("As One" for "As One (Spectrier)").
         /// </summary>
-        private static readonly Dictionary<(string Species, string Shown), string> SpeciesAbilityNames =
+        internal static readonly Dictionary<(string Species, string Shown), string> SpeciesAbilityNames =
             new()
             {
                 { ("Calyrex-Ice", "As One"), "As One (Glastrier)" },

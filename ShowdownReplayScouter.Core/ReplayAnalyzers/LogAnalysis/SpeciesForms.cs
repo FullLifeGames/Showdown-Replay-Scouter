@@ -10,7 +10,7 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
         /// Species with a hyphen in their name, which are no form of another species
         /// (e.g. "Porygon-Z" is no form of "Porygon").
         /// </summary>
-        private static readonly HashSet<string> HyphenatedSpecies =
+        internal static readonly HashSet<string> HyphenatedSpecies =
         [
             "Nidoran-F",
             "Nidoran-M",
@@ -23,6 +23,9 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
             "Chien-Pao",
             "Ting-Lu",
             "Chi-Yu",
+            "Pokestar Brycen-Man",
+            "Pokestar F-00",
+            "Pokestar F-002",
         ];
 
         /// <summary>
