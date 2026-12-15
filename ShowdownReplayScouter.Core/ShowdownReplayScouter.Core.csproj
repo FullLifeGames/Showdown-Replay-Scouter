@@ -10,11 +10,12 @@
     <RepositoryUrl>https://github.com/FullLifeGames/Showdown-Replay-Scouter</RepositoryUrl>
     <PackageTags>Pokémon Showdown Replay Scouter</PackageTags>
     <RepositoryType>GitHub</RepositoryType>
-    <PackageVersion>1.15.2</PackageVersion>
+    <PackageVersion>1.16.0</PackageVersion>
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ShowdownReplayScouter.Tests" />
     <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="8.0.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="Polly" Version="8.2.1" />

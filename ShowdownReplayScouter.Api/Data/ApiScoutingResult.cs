@@ -1,4 +1,5 @@
-﻿using ShowdownReplayScouter.Core.Data;
+﻿using System.Linq;
+using ShowdownReplayScouter.Core.Data;
 
 namespace ShowdownReplayScouter.Api.Data
 {
@@ -9,7 +10,12 @@ namespace ShowdownReplayScouter.Api.Data
 
         public ApiScoutingResult(ScoutingResult scoutingResult)
         {
-            Teams = scoutingResult.Teams;
+            Teams = scoutingResult.Teams.ToList();
+            // The response stays as it was: no client of the API shows the details of the Games yet
+            foreach (var replay in Teams.SelectMany((team) => team.Replays))
+            {
+                replay.Details = null;
+            }
         }
 
         public OutputObject? Outputs { get; set; }

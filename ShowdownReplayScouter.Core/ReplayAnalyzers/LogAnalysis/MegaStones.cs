@@ -34,6 +34,7 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
                 { "Chimecho-Mega", "Chimechite" },
                 { "Clefable-Mega", "Clefablite" },
                 { "Crabominable-Mega", "Crabominite" },
+                { "Crucibelle-Mega", "Crucibellite" },
                 { "Darkrai-Mega", "Darkranite" },
                 { "Delphox-Mega", "Delphoxite" },
                 { "Diancie-Mega", "Diancite" },

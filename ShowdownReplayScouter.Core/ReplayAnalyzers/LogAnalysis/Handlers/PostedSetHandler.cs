@@ -10,6 +10,10 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
     /// </summary>
     internal sealed class PostedSetHandler : ILogLineHandler
     {
+        /// <summary>
+        /// The Pokemon of the post being applied, so the same species twice in one post are two
+        /// Pokemon. A later post of a set (one set, then the whole team) is the same Pokemon again.
+        /// </summary>
         private readonly HashSet<Pokemon> _postedSets = [];
 
         public void Handle(ProtocolLine line, AnalysisContext context)
@@ -26,6 +30,7 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis.Handlers
 
             // Only "!showteam" is clearly marked, other posts must match a Pokemon of the team
             var onlyKnownPokemon = !ShowdownSetParser.IsPostedTeam(message);
+            _postedSets.Clear();
             foreach (var set in ShowdownSetParser.ParseRawHtml(message))
             {
                 ApplyPostedSet(context, set, onlyKnownPokemon);

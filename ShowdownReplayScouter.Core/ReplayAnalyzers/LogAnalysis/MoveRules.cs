@@ -13,7 +13,11 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
         IDictionary<string, string> zStatusMoveItems
     )
     {
-        public void Apply(Pokemon pokemon, string move)
+        /// <summary>
+        /// Adds the move to the set of <paramref name="owner"/>, a Z-Crystal it reveals to the item of <paramref name="user"/>;
+        /// they differ for a transformed Pokemon, either is null if it is not one of the scouted player.
+        /// </summary>
+        public void Apply(Pokemon? user, Pokemon? owner, string move)
         {
             if (move.StartsWith("Z-") && move.Length > 2)
             {
@@ -21,16 +25,20 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
                 move = move[2..];
                 if (zStatusMoveItems.TryGetValue(move, out var zCrystal))
                 {
-                    pokemon.RevealItem(zCrystal);
+                    user?.RevealItem(zCrystal);
                 }
             }
             if (itemTransformingMoves.TryGetValue(move, out var item))
             {
-                pokemon.RevealItem(item);
+                user?.RevealItem(item);
             }
-            else if (!pokemon.Moves.Contains(move) && !illegalMoves.Contains(move))
+            else if (
+                owner is not null
+                && !owner.Moves.Contains(move)
+                && !illegalMoves.Contains(move)
+            )
             {
-                pokemon.Moves.Add(move);
+                owner.Moves.Add(move);
             }
         }
     }

@@ -32,6 +32,11 @@ namespace ShowdownReplayScouter.Core.ReplayAnalyzers.LogAnalysis
         public string? Of => GetKeywordArgument("[of]");
 
         /// <summary>
+        /// The ability named by "[ability]", e.g. Mummy's "|-activate|p1a: Holder|ability: Mummy|p2a: Attacker|[ability] Own".
+        /// </summary>
+        public string? AbilityKeyword => GetKeywordArgument("[ability]");
+
+        /// <summary>
         /// Minor battle messages ("|-damage|", "|-status|", ...) and "|cant|",
         /// which can reveal abilities and items.
         /// </summary>
