@@ -11,6 +11,7 @@
   </ItemGroup>
 	
   <ItemGroup>
+    <ProjectReference Include="..\ShowdownReplayScouter.Api\ShowdownReplayScouter.Api.csproj" />
     <ProjectReference Include="..\ShowdownReplayScouter.Core\ShowdownReplayScouter.Core.csproj" />
   </ItemGroup>
 
